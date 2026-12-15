@@ -68,7 +68,7 @@ gem "bcrypt", "~> 3.1"
 gem "jwt", "~> 2.9"
 
 # Phase 2 — secure media upload pipeline
-gem "marcel",        "~> 1.0"   # magic-byte MIME detection (replaces client-declared type)
+gem "marcel",        "~> 2.1"   # magic-byte MIME detection (replaces client-declared type)
 gem "ruby-vips",     "~> 2.2"   # image re-encode + EXIF strip (libvips binding)
 gem "mini_exiftool", "~> 2.11"  # exiftool wrapper for DOCX/DOC metadata strip
 gem "clamby",        "~> 1.4"   # ClamAV wrapper for virus scanning
