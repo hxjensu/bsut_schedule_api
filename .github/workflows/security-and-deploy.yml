@@ -131,7 +131,7 @@ jobs:
       - name: Block new or escalated High/Critical findings
         run: python3 scripts/compare_trivy_baseline.py trivy-image.json security/trivy-baseline.json
       - name: Docker Scout critical/high CVE gate
-        uses: docker/scout-action@4bbf17a9da65a7b5497361bb407e88cc9548f69c # v1
+        uses: docker/scout-action@b265cd48f8a1451d2680815b3e8dc4ed65ee16e7 # v1.30.0
         with:
           command: cves
           image: local://xjensu/table-api:sha-${{ github.sha }}
