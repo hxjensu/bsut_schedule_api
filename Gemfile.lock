@@ -198,7 +198,7 @@ GEM
       json (>= 2.7.2)
       rack-session
       zeitwerk (~> 2.6)
-    hanami-assets (2.3.0)
+    hanami-assets (3.0.0)
       zeitwerk (~> 2.6)
     hanami-cli (2.3.5)
       bundler (>= 2.1)
@@ -443,7 +443,7 @@ GEM
     uri (1.1.2)
     xpath (3.2.0)
       nokogiri (~> 1.8)
-    zeitwerk (2.7.4)
+    zeitwerk (2.8.3)
 
 PLATFORMS
   aarch64-linux-gnu
@@ -470,7 +470,7 @@ DEPENDENCIES
   dry-operation (>= 1.0.1)
   dry-types (~> 1.7)
   hanami (~> 2.3.0)
-  hanami-assets (~> 2.3.0)
+  hanami-assets (~> 3.0.0)
   hanami-controller (~> 2.3.0)
   hanami-db (~> 2.3.0)
   hanami-model (~> 0.0.0)
