@@ -10,7 +10,7 @@ gem "hanami-router", "~> 2.3.0"
 gem "hanami-validations", "~> 2.3.0"
 gem "hanami-view", "~> 2.3.0"
 
-gem "dry-types", "~> 1.7"
+gem "dry-types", "~> 1.9"
 gem "dry-operation", ">= 1.0.1"
 gem "puma"
 gem "rake"
