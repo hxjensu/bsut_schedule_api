@@ -57,7 +57,7 @@ jobs:
           sarif_file: semgrep.sarif
       - name: API specs
         run: bundle exec rspec
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: api-static-analysis
@@ -90,7 +90,7 @@ jobs:
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
         run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: trivy-api-${{ github.sha }}
@@ -142,7 +142,7 @@ jobs:
         if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('scout.sarif') != ''
         with:
           sarif_file: scout.sarif
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: api-docker-scout
