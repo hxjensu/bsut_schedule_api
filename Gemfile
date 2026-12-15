@@ -65,7 +65,7 @@ gem "jsonapi-serializer", "~> 2.2"
 
 # Authentication & authorization
 gem "bcrypt", "~> 3.1"
-gem "jwt", "~> 2.9"
+gem "jwt", "~> 3.4"
 
 # Phase 2 — secure media upload pipeline
 gem "marcel",        "~> 1.0"   # magic-byte MIME detection (replaces client-declared type)
