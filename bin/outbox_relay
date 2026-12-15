@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# Standalone outbox relay process. Boot the Hanami app and run the relay loop.
+#
+# Usage: bundle exec ruby bin/outbox_relay
+# Or as a service: docker-compose service, systemd unit, etc.
+
+require "hanami/boot"
+
+outbox_repo = Hanami.app.slices[:admin]["repos.event_outbox_repo"]
+redis       = Hanami.app["redis"]
+logger      = Hanami.app["logger"]
+
+relay = APIGeteway::Outbox::Relay.new(outbox_repo: outbox_repo, redis: redis, logger: logger)
+
+trap("INT")  { puts "\nShutting down relay..."; exit 0 }
+trap("TERM") { exit 0 }
+
+relay.run

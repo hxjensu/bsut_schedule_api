@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "hanami/boot"
+require "api_geteway/scheduling/generation_relay"
+
+relay = APIGeteway::Scheduling::GenerationRelay.new(
+  jobs: Hanami.app.slices[:admin]["repos.schedule_generation_run_repo"],
+  generate: Hanami.app.slices[:admin]["scheduling.generate_schedule_run"],
+  logger: Hanami.app["logger"]
+)
+
+trap("INT") { exit 0 }
+trap("TERM") { exit 0 }
+relay.run

@@ -1,0 +1,22 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Requeue explicitly named terminal Outbox rows.
+# Usage: bundle exec ruby bin/outbox_requeue_failed --confirm UUID [UUID ...]
+
+require "optparse"
+require "json"
+require "hanami/boot"
+
+options = { confirm: false }
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: bundle exec ruby bin/outbox_requeue_failed --confirm EVENT_ID [EVENT_ID ...]"
+  opts.on("--confirm", "Confirm the explicit replay list") { options[:confirm] = true }
+end
+
+ids = parser.parse!(ARGV)
+abort(parser.banner) unless options[:confirm] && ids.any?
+
+repo = Hanami.app.slices[:admin]["repos.event_outbox_repo"]
+count = repo.requeue_failed(ids: ids)
+puts({ requested: ids.length, requeued: count }.to_json)

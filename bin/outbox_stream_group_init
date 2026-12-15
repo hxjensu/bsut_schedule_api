@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Create the configured Redis Stream consumer group if it does not exist.
+# Usage: bundle exec ruby bin/outbox_stream_group_init
+
+require "json"
+require "hanami/boot"
+
+redis = Hanami.app["redis"]
+consumer = APIGeteway::Outbox::StreamConsumer.new(
+  redis: redis,
+  stream: ENV.fetch("OUTBOX_STREAM_KEY", "schedule:event_outbox"),
+  group: ENV.fetch("OUTBOX_STREAM_GROUP", "schedule_consumers"),
+  consumer: ENV.fetch("OUTBOX_STREAM_CONSUMER", "bootstrap")
+)
+
+created = consumer.ensure_group(start_id: ENV.fetch("OUTBOX_STREAM_START_ID", "0-0"))
+puts({ stream: consumer.stream, group: consumer.group, created: !!created }.to_json)

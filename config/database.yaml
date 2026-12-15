@@ -1,0 +1,14 @@
+<% require "milk_discovery" if ENV["DISCOVERY_ENABLED"] == "1" %>
+development:
+  uri: <%= (ENV['DISCOVERY_ENABLED'] == '1' ? MilkDiscovery.database_url : ENV['DATABASE_URL']) || "postgresql://#{ENV['POSTGRES_USER']}:#{ENV['POSTGRES_PASSWORD']}@#{ENV['POSTGRES_HOST']}:#{ENV['POSTGRES_PORT']}/#{ENV['POSTGRES_DB']}" %>
+  max_connections: <%= Integer(ENV.fetch('DB_POOL_SIZE') { ENV.fetch('HANAMI_MAX_THREADS', 5).to_i + 2 }) %>
+
+test:
+  uri: <%= ENV['DATABASE_URL_TEST'] || "postgresql://#{ENV['POSTGRES_USER']}:#{ENV['POSTGRES_PASSWORD']}@#{ENV['POSTGRES_HOST']}:#{ENV['POSTGRES_PORT']}/#{ENV['POSTGRES_DB']}_test" %>
+
+production:
+  uri: <%= (ENV['DISCOVERY_ENABLED'] == '1' ? MilkDiscovery.database_url : ENV['DATABASE_URL']) %>
+  # Must be >= Puma's per-process thread count (HANAMI_MAX_THREADS, default 5) or the
+  # pool starves before the thread pool does under concurrent load — Sequel's own
+  # small default applied here otherwise (security review 2026-07-12 §4.2).
+  max_connections: <%= Integer(ENV.fetch('DB_POOL_SIZE') { ENV.fetch('HANAMI_MAX_THREADS', 5).to_i + 2 }) %>

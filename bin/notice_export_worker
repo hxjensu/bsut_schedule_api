@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Durable worker for queued printable notice exports.
+# Usage: bundle exec ruby bin/notice_export_worker
+require "hanami/boot"
+require "api_geteway/notices/export_relay"
+
+relay = APIGeteway::Notices::ExportRelay.new(
+  jobs: Hanami.app.slices[:admin]["repos.notice_export_job_repo"],
+  generate: Hanami.app.slices[:admin]["services.generate_notice_export"],
+  logger: Hanami.app["logger"]
+)
+
+trap("INT") { exit 0 }
+trap("TERM") { exit 0 }
+relay.run

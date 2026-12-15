@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# Standalone media sanitization relay process.
+#
+# Polls the media_files table for quarantined and stale-scanning records and
+# runs each through the full sanitization pipeline (entropy, ClamAV, type-
+# specific sanitizer, clean-bucket promotion).  Idempotent: FOR UPDATE SKIP
+# LOCKED prevents double-processing even if multiple instances are deployed.
+#
+# Usage:
+#   bundle exec ruby bin/media_sanitizer
+#
+# Configuration (via environment):
+#   MEDIA_REQUIRE_VIRUS_SCAN=true      strict fail-closed mode (recommended in prod)
+#   MEDIA_SANITIZE_TIMEOUT=30          subprocess wall-clock timeout in seconds
+#   MEDIA_SANITIZER_POLL_INTERVAL=5    seconds between sweeps
+#   MEDIA_SANITIZER_BATCH_SIZE=10      records claimed per sweep
+#   MEDIA_SANITIZER_CONCURRENCY=3      max parallel processing threads
+#   MEDIA_SANITIZER_SCAN_TIMEOUT=300   seconds before a scanning row is reclaimed
+#   MEDIA_SANITIZER_MAX_ATTEMPTS=5     retries before terminal rejection
+#   MEDIA_IMAGE_MAX_PIXELS=100000000   decompression bomb pixel ceiling
+
+require "hanami/boot"
+require "api_geteway/media/sanitizer_relay"
+
+media_file_repo = Hanami.app.slices[:admin]["repos.media_file_repo"]
+sanitize        = Hanami.app.slices[:admin]["services.sanitize_media_file"]
+logger          = Hanami.app["logger"]
+
+relay = APIGeteway::Media::SanitizerRelay.new(
+  media_file_repo: media_file_repo,
+  sanitize:        sanitize,
+  logger:          logger
+)
+
+trap("INT")  { puts "\n[media_sanitizer] INT received — shutting down..."; exit 0 }
+trap("TERM") { exit 0 }
+
+relay.run

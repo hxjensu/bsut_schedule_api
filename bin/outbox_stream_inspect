@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "redis"
+require "json"
+
+stream = ENV.fetch("OUTBOX_STREAM_KEY", "schedule:event_outbox")
+group = ENV.fetch("OUTBOX_STREAM_GROUP", "schedule_consumers")
+redis = Redis.new(url: ENV.fetch("REDIS_URL"))
+
+length = redis.xlen(stream)
+groups = begin
+  redis.xinfo(:groups, stream).map do |row|
+    row.is_a?(Hash) ? row.transform_keys(&:to_s) : row.each_slice(2).to_h
+  end
+rescue Redis::CommandError => e
+  raise unless e.message.include?("no such key")
+
+  []
+end
+group_row = groups.find { |row| row["name"].to_s == group }
+
+puts({
+  stream: stream,
+  length: length,
+  group: group,
+  group_exists: !group_row.nil?,
+  pending: group_row ? group_row["pending"].to_i : 0,
+  last_delivered_id: group_row && group_row["last-delivered-id"]
+}.to_json)

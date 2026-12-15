@@ -1,0 +1,261 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../lib/api_geteway/secret_env"
+APIGeteway::SecretEnv.load!
+require "milk_discovery_boot" if ENV["DISCOVERY_ENABLED"] == "1"
+require "base64"
+require "cgi"
+require "digest"
+require "json"
+require "open3"
+require "openssl"
+require "securerandom"
+require "socket"
+require "time"
+require "timeout"
+require "uri"
+
+HOST = ENV.fetch("OPS_CONSOLE_HOST", "127.0.0.1")
+PORT = Integer(ENV.fetch("OPS_CONSOLE_PORT", "8090"), 10)
+USERNAME = ENV.fetch("OPS_CONSOLE_USERNAME", "")
+PASSWORD = ENV.fetch("OPS_CONSOLE_PASSWORD", "")
+MAX_HEADER_BYTES = 16 * 1024
+MAX_BODY_BYTES = 4 * 1024
+COMMAND_TIMEOUT = 20 * 60
+
+abort "OPS_CONSOLE_USERNAME and OPS_CONSOLE_PASSWORD must be configured" if USERNAME.empty? || PASSWORD.bytesize < 20
+
+COMMANDS = {
+  "version" => ["db", "version", "Проверить версию схемы"],
+  "create" => ["db", "create", "Создать базу данных"],
+  "migrate" => ["db", "migrate", "Выполнить миграции"],
+  "prepare" => ["db", "prepare", "Подготовить базу и выполнить миграции"],
+  "seed" => ["db", "seed", "Заполнить начальными данными"]
+}.freeze
+
+TOKEN_LOCK = Mutex.new
+TOKENS = {}
+AUTH_LOCK = Mutex.new
+AUTH_FAILURES = Hash.new { |hash, key| hash[key] = [] }
+COMMAND_LOCK_PATH = "/tmp/hanami-db-command.lock"
+
+def secure_equal?(left, right)
+  a = Digest::SHA256.digest(left.to_s)
+  b = Digest::SHA256.digest(right.to_s)
+  OpenSSL.fixed_length_secure_compare(a, b)
+end
+
+def authorized?(headers, peer)
+  auth = headers["authorization"].to_s
+  scheme, encoded = auth.split(" ", 2)
+  begin
+    supplied_user, supplied_password = Base64.strict_decode64(encoded.to_s).split(":", 2) if scheme&.casecmp("Basic")&.zero?
+  rescue ArgumentError
+    supplied_user = supplied_password = nil
+  end
+
+  valid = secure_equal?(supplied_user, USERNAME) && secure_equal?(supplied_password, PASSWORD)
+  AUTH_LOCK.synchronize do
+    now = Time.now
+    AUTH_FAILURES[peer].reject! { |time| now - time > 60 }
+    return false if AUTH_FAILURES[peer].length >= 8
+    AUTH_FAILURES[peer] << now unless valid
+  end
+  valid
+end
+
+def response(socket, status, body, headers = {})
+  labels = { 200 => "OK", 303 => "See Other", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 413 => "Payload Too Large", 429 => "Too Many Requests", 500 => "Internal Server Error", 503 => "Service Unavailable", 504 => "Gateway Timeout" }
+  bytes = body.to_s.b
+  default_headers = {
+    "Content-Type" => "text/html; charset=utf-8",
+    "Content-Length" => bytes.bytesize,
+    "Connection" => "close",
+    "Cache-Control" => "no-store",
+    "X-Content-Type-Options" => "nosniff",
+    "X-Frame-Options" => "DENY",
+    "Referrer-Policy" => "no-referrer",
+    "Content-Security-Policy" => "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+  }
+  socket.write("HTTP/1.1 #{status} #{labels.fetch(status, "Error")}\r\n")
+  (default_headers.merge(headers)).each { |key, value| socket.write("#{key}: #{value}\r\n") }
+  socket.write("\r\n")
+  socket.write(bytes)
+end
+
+def page(token, result = nil)
+  command_buttons = COMMANDS.map do |key, (_args, _label, label)|
+    confirmation = key == "seed" ? "return confirm('Запустить начальное заполнение? Секреты начального администратора должны быть заданы в .env.local.');" : "return confirm('Выполнить команду Hanami: #{label.downcase}?');"
+    %(<button name="operation" value="#{key}" onclick="#{confirmation}">#{label}</button>)
+  end.join("\n")
+  result_html = if result
+    details = CGI.escapeHTML(result.fetch(:output, ""))
+    heading = CGI.escapeHTML(result.fetch(:heading, "Команда завершена"))
+    %(<section class="result"><h2>#{heading}</h2><pre>#{details}</pre></section>)
+  else
+    ""
+  end
+
+  <<~HTML
+    <!doctype html>
+    <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Операции Hanami</title>
+    <style>
+      :root{color-scheme:light;--ink:#211a18;--paper:#f5f0e9;--accent:#7c2d24;--line:#d6cbc1}
+      *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+      main{max-width:720px;margin:48px auto;padding:0 24px}h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1;margin:0 0 12px}
+      p{max-width:62ch}.actions{display:grid;gap:10px;margin:28px 0}.actions button{min-height:48px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+      .actions button:hover,.actions button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}.actions button[value=seed]{border-color:#b58e82}
+      .result{margin-top:28px;padding:16px;border:1px solid var(--line);border-radius:8px;background:#fff}.result h2{font-size:1rem;margin:0 0 8px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 ui-monospace,monospace}
+      .notice{border-left:3px solid var(--accent);padding-left:12px;color:#514640}.muted{color:#665b55;font-size:.92rem}
+    </style></head><body><main>
+      <h1>Операции базы Hanami</h1>
+      <p>Команды выполняются в изолированном контейнере. Доступны только операции из списка; ввод произвольных команд отключён.</p>
+      <form class="actions" method="post" action="run"><input type="hidden" name="token" value="#{token}">#{command_buttons}</form>
+      <p class="notice">Операции миграции и заполнения изменяют базу. Для остановки и запуска сервисов используйте SSH и Docker Compose.</p>
+      <p class="muted">Веб-интерфейс использует HTTP. Доступ ограничивайте адресом LAN и межсетевым экраном.</p>
+      #{result_html}
+    </main></body></html>
+  HTML
+end
+
+def new_token
+  token = SecureRandom.hex(32)
+  TOKEN_LOCK.synchronize do
+    now = Time.now
+    TOKENS.delete_if { |_key, issued_at| now - issued_at > 600 }
+    TOKENS[token] = now
+  end
+  token
+end
+
+def run_command(operation)
+  args = COMMANDS.fetch(operation).take(2)
+  lock = File.open(COMMAND_LOCK_PATH, File::RDWR | File::CREAT, 0o600)
+  return { status: 503, output: "Другая операция с базой уже выполняется." } unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+  output = +""
+  status = nil
+  Open3.popen3({ "DISCOVERY_COMMAND" => "1" }, "bundle", "exec", "hanami", *args, chdir: "/app", pgroup: true) do |stdin, stdout, stderr, wait_thread|
+    stdin.close
+    readers = [stdout, stderr].map do |stream|
+      Thread.new do
+        stream.each_line do |line|
+          output << line if output.bytesize < 64 * 1024
+        end
+      end
+    end
+    unless wait_thread.join(COMMAND_TIMEOUT)
+      Process.kill("TERM", -wait_thread.pid) rescue nil
+      wait_thread.join(5) || (Process.kill("KILL", -wait_thread.pid) rescue nil)
+      status = :timeout
+    else
+      status = wait_thread.value.exitstatus
+    end
+    readers.each(&:join)
+  end
+
+  output = output.force_encoding(Encoding::UTF_8).scrub
+  output.gsub!(%r{([a-z][a-z0-9+.-]*://[^:/\s]+:)[^@/\s]+@}i, '\1[REDACTED]@')
+  output.gsub!(/(?i)(password|secret|token)(\s*[=:]\s*)[^\s,;]+/, '\1\2[REDACTED]')
+  if status == :timeout
+    { status: 504, output: "Время выполнения истекло. Проверьте состояние базы и контейнеров перед повтором.\n#{output}" }
+  elsif status == 0
+    { status: 200, output: output.empty? ? "Готово." : output }
+  else
+    { status: 500, output: output.empty? ? "Команда завершилась с ошибкой. Подробности доступны в журнале контейнера." : output }
+  end
+ensure
+  lock&.close
+end
+
+def read_request(socket)
+  first_line = socket.gets("\n", MAX_HEADER_BYTES)
+  return nil unless first_line
+  method, path, = first_line.strip.split(" ", 3)
+  headers = {}
+  header_bytes = first_line.bytesize
+  loop do
+    line = socket.gets("\n", MAX_HEADER_BYTES)
+    return nil unless line
+    header_bytes += line.bytesize
+    return :too_large if header_bytes > MAX_HEADER_BYTES
+    break if line == "\r\n" || line == "\n"
+    key, value = line.split(":", 2)
+    return nil unless value
+    headers[key.downcase] = value.strip
+  end
+  length = Integer(headers.fetch("content-length", "0"), 10) rescue nil
+  return nil unless length && length >= 0
+  return :too_large if length > MAX_BODY_BYTES
+  body = length.zero? ? "" : socket.read(length)
+  return nil unless body && body.bytesize == length
+  [method, path, headers, body]
+end
+
+def same_origin?(headers)
+  host = headers["host"].to_s
+  origin = headers["origin"].to_s
+  !host.empty? && origin == "http://#{host}"
+end
+
+def handle(socket)
+  peer = socket.peeraddr[3] rescue "unknown"
+  request = Timeout.timeout(10) { read_request(socket) }
+  if request == :too_large
+    response(socket, 413, "Слишком большой запрос.")
+    return
+  end
+  return unless request
+  method, path, headers, body = request
+  if method == "GET" && path == "/healthz"
+    response(socket, 200, "ok", "Content-Type" => "text/plain; charset=utf-8")
+    return
+  end
+  unless authorized?(headers, peer)
+    response(socket, 401, "Требуется вход.", "WWW-Authenticate" => 'Basic realm="Milk Schedule Operations", charset="UTF-8"')
+    return
+  end
+
+  if method == "GET" && (path == "/" || path == "/index.html")
+    response(socket, 200, page(new_token))
+  elsif method == "POST" && path == "/run"
+    unless same_origin?(headers) && headers["content-type"].to_s.start_with?("application/x-www-form-urlencoded")
+      response(socket, 403, "Запрос отклонён.")
+      return
+    end
+    params = URI.decode_www_form(body).to_h rescue {}
+    token = params["token"].to_s
+    valid_token = TOKEN_LOCK.synchronize do
+      issued_at = TOKENS.delete(token)
+      issued_at && Time.now - issued_at <= 600
+    end
+    unless valid_token
+      response(socket, 403, "Форма устарела. Обновите страницу и повторите.")
+      return
+    end
+    operation = params["operation"].to_s
+    unless COMMANDS.key?(operation)
+      response(socket, 400, "Неизвестная операция.")
+      return
+    end
+    result = run_command(operation)
+    title = CGI.escapeHTML(COMMANDS.fetch(operation)[2])
+    response(socket, result.fetch(:status), page(new_token, result.merge(heading: title)))
+  elsif method == "GET" && path == "/favicon.ico"
+    response(socket, 404, "")
+  else
+    response(socket, 404, "Страница не найдена.")
+  end
+rescue StandardError
+  response(socket, 500, "Внутренняя ошибка. Проверьте журнал контейнера.") rescue nil
+ensure
+  socket.close rescue nil
+end
+
+server = TCPServer.new(HOST, PORT)
+warn "local Hanami operations console listening on #{HOST}:#{PORT}"
+loop do
+  Thread.new(server.accept) { |client| handle(client) }
+end

@@ -1,0 +1,14 @@
+.env*.local
+log/*
+public/*
+!public/404.html
+!public/500.html
+node_modules/
+db/*.sqlite
+spec/examples.txt
+
+# Subagent-driven-development scratch workspace (per-plan ledgers/briefs/reports)
+.superpowers/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
