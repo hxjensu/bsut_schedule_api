@@ -27,7 +27,7 @@ jobs:
       SEED_ADMIN_PASSWORD: ci-test-only-password-123456789
     services:
       postgres:
-        image: postgis/postgis@sha256:91098df530c92202d69193ded45dd47e6d0b6a3117a6398b0abe2be365f23550
+        image: pgrouting/pgrouting@sha256:5548bfbba86d5315e64b6729900122a8466f945c0114547180a4cdf8c8fe8fcf
         env:
           POSTGRES_DB: milk_schedule_test
           POSTGRES_PASSWORD: app
@@ -91,9 +91,7 @@ jobs:
         with:
           sarif_file: semgrep.sarif
       - name: Prepare test database
-        run: |
-          docker exec --user 0 "${{ job.services.postgres.id }}" sh -c 'apt-get update && apt-get install -y --no-install-recommends postgresql-15-pgrouting'
-          bundle exec hanami db prepare
+        run: bundle exec hanami db prepare
       - name: API specs
         run: bundle exec rspec
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -145,7 +143,7 @@ jobs:
           exit-code: false
           sarif-file: scout.sarif
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: ${{ always() && steps.sanitize_trivy.outcome == 'success' }}
+        if: ${{ always() && steps.sanitize_trivy.outcome != 'failure' }}
         with:
           name: trivy-api-${{ github.sha }}
           path: |
@@ -217,7 +215,7 @@ jobs:
         with:
           sarif_file: scout.sarif
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: ${{ always() && steps.sanitize_release_trivy.outcome == 'success' }}
+        if: ${{ always() && steps.sanitize_release_trivy.outcome != 'failure' }}
         with:
           name: api-docker-scout
           path: |
