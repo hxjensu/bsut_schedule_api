@@ -1,6 +1,6 @@
 {
-  "baseline_digest": "sha256:89b12b23b0476f9ad08c0a54f4a66c58456a40c4d6ec4adea01cf96a2d512c43",
-  "baseline_reference": "milk-security-audit-api:proxy-build-20261215-dpkg-triage-20261216",
+  "baseline_digest": "sha256:7e9192738d832995c21e95854edaef6d6d802f9a98c01fac2d672a8926f9915b",
+  "baseline_reference": "bsut-ci-review-api:fix (local build, not published)",
   "captured_on": "2026-12-16",
   "entries": [
     {
@@ -200,6 +200,19 @@
       "risk": "A vulnerable package remains present. Exploitation depends on reachable code paths and attacker-controlled input; this is not treated as a false positive.",
       "severity": "HIGH",
       "vulnerability_id": "CVE-2026-119379"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
+      "installed_version": "3.46.1-7+deb13u2",
+      "package": "libsqlite3-0",
+      "rationale": "Debian tracker https://security-tracker.debian.org/tracker/CVE-2026-119586: trixie 3.46.1-7+deb13u2 is vulnerable; fix 3.55.0-1 exists only in unstable on 2026-12-16. The documented exploit requires the sqlite3 command-line .recover output to be piped into sqlite3. No sqlite3 CLI is present in the local runtime image; this image carries libsqlite3-0.",
+      "risk": "The package remains vulnerable in Debian metadata. Direct .recover command injection is not reachable through the library API; a future CLI recovery task or changed image contents would invalidate this assessment.",
+      "remediation": "Review Debian tracker on 2026-12-23 and update the Trixie package when a supported fix ships; remove this exact entry after a clean control scan. Reassess immediately if SQLite CLI or .recover is introduced.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-119586",
+      "owner": "service maintainer and security reviewer",
+      "review_on": "2026-12-23"
     },
     {
       "ecosystem": "debian",
@@ -420,6 +433,58 @@
       "risk": "A vulnerable package remains present. Exploitation depends on reachable code paths and attacker-controlled input; this is not treated as a false positive.",
       "severity": "HIGH",
       "vulnerability_id": "CVE-2026-140378"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "package": "imagemagick-7-common",
+      "rationale": "Debian tracker https://security-tracker.debian.org/tracker/CVE-2026-151153 marks Trixie 8:7.1.1.43+dfsg1-1+deb13u15 vulnerable; upstream fixed 7.1.2-38, but Debian has not supplied a fixed Trixie package on 2026-12-16. API runtime policy.xml ends with module deny for FITS and MVG; build validates that rule.",
+      "risk": "Crafted FITS input can exhaust CPU through ImageMagick if module policy is bypassed or changed. The vulnerable Debian package remains installed for image dependencies; this is a time-limited risk acceptance.",
+      "remediation": "Review Debian tracker on 2026-12-23; install a supported fixed Trixie package as soon as available, then remove this exact baseline entry and confirm format denial with an integration test.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-151153",
+      "owner": "API maintainer and security reviewer",
+      "review_on": "2026-12-23"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "package": "libmagickcore-7.q16-10",
+      "rationale": "Debian tracker https://security-tracker.debian.org/tracker/CVE-2026-151153 marks Trixie 8:7.1.1.43+dfsg1-1+deb13u15 vulnerable; upstream fixed 7.1.2-38, but Debian has not supplied a fixed Trixie package on 2026-12-16. API runtime policy.xml ends with module deny for FITS and MVG; build validates that rule.",
+      "risk": "Crafted FITS input can exhaust CPU through ImageMagick if module policy is bypassed or changed. The vulnerable Debian package remains installed for image dependencies; this is a time-limited risk acceptance.",
+      "remediation": "Review Debian tracker on 2026-12-23; install a supported fixed Trixie package as soon as available, then remove this exact baseline entry and confirm format denial with an integration test.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-151153",
+      "owner": "API maintainer and security reviewer",
+      "review_on": "2026-12-23"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "package": "imagemagick-7-common",
+      "rationale": "Debian tracker https://security-tracker.debian.org/tracker/CVE-2026-151767 marks Trixie 8:7.1.1.43+dfsg1-1+deb13u15 vulnerable; upstream fixed 7.1.2-38, but Debian has not supplied a fixed Trixie package on 2026-12-16. API runtime policy.xml ends with module deny for FITS and MVG; build validates that rule.",
+      "risk": "Crafted MVG input can exhaust CPU through ImageMagick if module policy is bypassed or changed. The vulnerable Debian package remains installed for image dependencies; this is a time-limited risk acceptance.",
+      "remediation": "Review Debian tracker on 2026-12-23; install a supported fixed Trixie package as soon as available, then remove this exact baseline entry and confirm format denial with an integration test.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-151767",
+      "owner": "API maintainer and security reviewer",
+      "review_on": "2026-12-23"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "package": "libmagickcore-7.q16-10",
+      "rationale": "Debian tracker https://security-tracker.debian.org/tracker/CVE-2026-151767 marks Trixie 8:7.1.1.43+dfsg1-1+deb13u15 vulnerable; upstream fixed 7.1.2-38, but Debian has not supplied a fixed Trixie package on 2026-12-16. API runtime policy.xml ends with module deny for FITS and MVG; build validates that rule.",
+      "risk": "Crafted MVG input can exhaust CPU through ImageMagick if module policy is bypassed or changed. The vulnerable Debian package remains installed for image dependencies; this is a time-limited risk acceptance.",
+      "remediation": "Review Debian tracker on 2026-12-23; install a supported fixed Trixie package as soon as available, then remove this exact baseline entry and confirm format denial with an integration test.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-151767",
+      "owner": "API maintainer and security reviewer",
+      "review_on": "2026-12-23"
     },
     {
       "ecosystem": "debian",
@@ -1612,6 +1677,17 @@
     {
       "ecosystem": "debian",
       "expires_on": "2027-01-15",
+      "installed_version": "1.22.22",
+      "package": "dpkg",
+      "rationale": "Debian tracker (https://security-tracker.debian.org/tracker/CVE-2026-91094) lists dpkg 1.22.22 in Trixie as vulnerable with no fixed Trixie package and classifies this as a minor issue. The issue requires dpkg-source to unpack an attacker-controlled 3.0 (quilt) archive with crafted .pc symlinks and a failing patch. Application request/worker paths do not unpack Debian source archives; this is a time-limited risk acceptance, not a false-positive claim.",
+      "remediation": "Recheck the Debian tracker by 2027-01-15; rebuild on the first supported fixed Trixie package, remove this exact entry, and rerun the image gate.",
+      "risk": "dpkg remains installed and the vulnerable dpkg-source operation could be abused if an attacker can run it on a crafted source archive. Container application paths do not call that operation; keep runtime shells restricted and review immediately if the use case changes.",
+      "severity": "HIGH",
+      "vulnerability_id": "CVE-2026-91094"
+    },
+    {
+      "ecosystem": "debian",
+      "expires_on": "2027-01-15",
       "installed_version": "5.40.1-6+deb13u1",
       "package": "libperl5.40",
       "rationale": "Trivy 0.77.0 reported no fixed package version in the Debian/vendor metadata at baseline capture; runtime exploitability has not been independently demonstrated.",
@@ -1652,23 +1728,12 @@
       "risk": "A vulnerable package remains present. Exploitation depends on reachable code paths and attacker-controlled input; this is not treated as a false positive.",
       "severity": "HIGH",
       "vulnerability_id": "CVE-2026-9538"
-    },
-    {
-      "ecosystem": "debian",
-      "expires_on": "2027-01-15",
-      "installed_version": "1.22.22",
-      "package": "dpkg",
-      "rationale": "Debian tracker (https://security-tracker.debian.org/tracker/CVE-2026-91094) lists dpkg 1.22.22 in Trixie as vulnerable with no fixed Trixie package and classifies this as a minor issue. The issue requires dpkg-source to unpack an attacker-controlled 3.0 (quilt) archive with crafted .pc symlinks and a failing patch. Application request/worker paths do not unpack Debian source archives; this is a time-limited risk acceptance, not a false-positive claim.",
-      "remediation": "Recheck the Debian tracker by 2027-01-15; rebuild on the first supported fixed Trixie package, remove this exact entry, and rerun the image gate.",
-      "risk": "dpkg remains installed and the vulnerable dpkg-source operation could be abused if an attacker can run it on a crafted source archive. Container application paths do not call that operation; keep runtime shells restricted and review immediately if the use case changes.",
-      "severity": "HIGH",
-      "vulnerability_id": "CVE-2026-91094"
     }
   ],
   "expires_on": "2027-01-15",
   "image": "table-api",
   "scanner": "Trivy 0.77.0",
   "schema_version": 1,
-  "source_commit": "1a1f5c095a0c4a0240ded151846953350275529c",
+  "source_commit": "1765eb725d08474ded0e43d5130fe3b9595d745d",
   "source_context": "apps/api_geteway"
 }
