@@ -59,6 +59,10 @@ RUN printf '%s\n' 'deb http://deb.debian.org/debian sid main' > /etc/apt/sources
     && apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update -qq \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
+# Debian 13 has not yet backported the FITS/MVG decoder fixes. Both formats
+# are outside the media upload contract; deny their modules before processing.
+RUN sed -i '/^<\/policymap>$/i\  <policy domain="module" rights="none" pattern="{FITS,MVG}"/>' /etc/ImageMagick-7/policy.xml \
+    && python3 -c 'import xml.etree.ElementTree as ET; p=ET.parse("/etc/ImageMagick-7/policy.xml").getroot(); assert list(p)[-1].attrib == {"domain": "module", "rights": "none", "pattern": "{FITS,MVG}"}'
 RUN python3 -m venv /opt/weasyprint \
     && /opt/weasyprint/bin/pip install --no-cache-dir --upgrade pip \
     && /opt/weasyprint/bin/pip install --no-cache-dir weasyprint==70.0 pillow==13.0.0 defusedxml==0.7.1 \
