@@ -15,6 +15,16 @@ jobs:
     env:
       HANAMI_ENV: test
       DATABASE_URL_TEST: postgresql://app:app@127.0.0.1:5434/milk_schedule_test
+      DATABASE_URL: postgresql://app:app@127.0.0.1:5434/milk_schedule_test
+      S3_BUCKET: ci-test
+      MINIO_BUCKET: ci-test
+      MINIO_ACCESS_KEY: ci-test-access
+      MINIO_SECRET_KEY: ci-test-secret-only
+      MINIO_REGION: us-east-1
+      MINIO_ENDPOINT: http://127.0.0.1:19000
+      REDIS_URL: redis://127.0.0.1:6379/0
+      JWT_SECRET: ci-test-only-not-a-production-secret-123456
+      SEED_ADMIN_PASSWORD: ci-test-only-password-123456789
     services:
       postgres:
         image: postgis/postgis@sha256:91098df530c92202d69193ded45dd47e6d0b6a3117a6398b0abe2be365f23550
@@ -26,6 +36,15 @@ jobs:
           - 5434:5432
         options: >-
           --health-cmd "pg_isready -U app -d milk_schedule_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis@sha256:6ba19c50b56777f5c11c58eff8ddb69d0d5f27ba131cffb63f180ccfd43c66af
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -72,7 +91,9 @@ jobs:
         with:
           sarif_file: semgrep.sarif
       - name: Prepare test database
-        run: bundle exec hanami db prepare
+        run: |
+          docker exec --user 0 "${{ job.services.postgres.id }}" sh -c 'apt-get update && apt-get install -y --no-install-recommends postgresql-15-pgrouting'
+          bundle exec hanami db prepare
       - name: API specs
         run: bundle exec rspec
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
