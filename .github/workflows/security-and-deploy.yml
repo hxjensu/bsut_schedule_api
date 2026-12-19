@@ -13,6 +13,33 @@ permissions:
 jobs:
   security:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci_test:ci_test_password@127.0.0.1:5434/ci_test
+      DATABASE_URL_TEST: postgresql://ci_test:ci_test_password@127.0.0.1:5434/ci_test
+      REDIS_URL: redis://127.0.0.1:6381/1
+    services:
+      postgres:
+        image: pgrouting/pgrouting:15-3.5-4.0@sha256:7f8c1bdf8455fb8425638d2ab48ee67c8f1bd0041c99b1f9a20839d6848295d4
+        env:
+          POSTGRES_DB: ci_test
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_test -d ci_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6381:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -55,6 +82,11 @@ jobs:
         if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('semgrep.sarif') != ''
         with:
           sarif_file: semgrep.sarif
+      - name: Load the committed PostgreSQL structure
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+          psql "$DATABASE_URL_TEST" --set=ON_ERROR_STOP=1 --file=config/db/structure.sql
       - name: API specs
         run: bundle exec rspec
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -98,7 +130,7 @@ jobs:
           if-no-files-found: ignore
 
   publish-scan-deploy:
-    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && needs.image_vulnerability_gate.result == 'success' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/')
+    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && needs.image_vulnerability_gate.result == 'success' && github.ref == 'refs/heads/main'
     needs: [security, image_vulnerability_gate]
     runs-on: ubuntu-latest
     environment: production
@@ -129,7 +161,7 @@ jobs:
           format: json
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
-        run: python3 scripts/compare_trivy_baseline.py trivy-image.json security/trivy-baseline.json
+        run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
       - name: Docker Scout critical/high CVE gate
         uses: docker/scout-action@4bbf17a9da65a7b5497361bb407e88cc9548f69c # v1
         with:

@@ -1610,6 +1610,17 @@
       "vulnerability_id": "CVE-2026-88807"
     },
     {
+      "vulnerability_id": "CVE-2026-91094",
+      "package": "dpkg",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.22.22",
+      "rationale": "Debian Security Tracker marks Trixie dpkg 1.22.22 vulnerable; the affected unpacking path is dpkg-source. The Trixie runtime base image contains dpkg but not dpkg-dev/dpkg-source, and the runtime Dockerfile does not install dpkg-dev. This is a time-limited applicability exception, not a claim that the package is fixed.",
+      "risk": "The vulnerable dpkg package remains in the image and is reported by Trivy. If dpkg-dev/dpkg-source is added to the runtime image, or the service begins unpacking attacker-controlled quilt source packages with dpkg-source, the affected path could become reachable.",
+      "remediation": "Reassess on every base-image update. Remove this exact exception and require a clean rescan when Debian Trixie ships dpkg 1.23.12 or another vendor-confirmed fix; immediately reassess if dpkg-dev is added.",
+      "expires_on": "2027-01-15"
+    },
+    {
       "ecosystem": "debian",
       "expires_on": "2027-01-15",
       "installed_version": "5.40.1-6+deb13u1",
