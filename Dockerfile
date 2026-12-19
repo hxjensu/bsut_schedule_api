@@ -53,6 +53,8 @@ RUN printf '%s\n' 'deb http://deb.debian.org/debian sid main' > /etc/apt/sources
       fonts-dejavu-core perl python3 python3-venv \
       libcairo2 libgdk-pixbuf-2.0-0 libpango-1.0-0 libpangoft2-1.0-0 \
       shared-mime-info libffi8 \
+    && find /usr/lib -type f -path '*/vips-modules-*/vips-magick.so' -delete \
+    && ! find /usr/lib -type f -path '*/vips-modules-*/vips-magick.so' | grep -q . \
     && rm -f /etc/apt/sources.list.d/clamav-sid.list /etc/apt/preferences.d/clamav-sid \
     && rm -rf /var/lib/apt/lists/* \
     && find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec sed -i -e 's|http://deb.debian.org/|https://deb.debian.org/|g' -e 's|http://security.debian.org/|https://security.debian.org/|g' {} + \
