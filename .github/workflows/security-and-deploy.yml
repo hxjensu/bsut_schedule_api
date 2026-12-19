@@ -129,9 +129,23 @@ jobs:
           path: trivy-image.json
           if-no-files-found: ignore
 
-  publish-scan-deploy:
-    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && needs.image_vulnerability_gate.result == 'success' && github.ref == 'refs/heads/main'
+  required_checks:
+    name: Required checks
+    if: ${{ always() }}
     needs: [security, image_vulnerability_gate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require API security/spec and image gates
+        env:
+          SECURITY_RESULT: ${{ needs.security.result }}
+          IMAGE_GATE_RESULT: ${{ needs.image_vulnerability_gate.result }}
+        run: |
+          test "$SECURITY_RESULT" = success
+          test "$IMAGE_GATE_RESULT" = success
+
+  publish-scan-deploy:
+    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && github.ref == 'refs/heads/main' && needs.security.result == 'success' && needs.image_vulnerability_gate.result == 'success' && needs.required_checks.result == 'success'
+    needs: [security, image_vulnerability_gate, required_checks]
     runs-on: ubuntu-latest
     environment: production
     steps:
