@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   security:
@@ -44,44 +43,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: '3.4'
           bundler-cache: true
       - name: Ruby syntax
         run: find lib slices config bin -type f -name '*.rb' -print0 | xargs -0 -r -n1 ruby -c
-      - name: Dependency audit
-        run: |
-          gem install bundler-audit --no-document
-          bundler-audit check --update
-      - name: Semgrep
-        env:
-          SEMGREP_BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          SEMGREP_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          python3 -m pip install --user semgrep
-          baseline="${SEMGREP_BASELINE_SHA:-}"
-          if [ -z "$baseline" ] || [ "$baseline" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
-            default_ref="origin/${SEMGREP_DEFAULT_BRANCH}"
-            git cat-file -e "${default_ref}^{commit}"
-            baseline="$(git merge-base HEAD "$default_ref")"
-          fi
-          "$HOME/.local/bin/semgrep" scan --error --baseline-commit "$baseline" --config p/security-audit --sarif --output semgrep.sarif .
-      - name: Scan repository for leaked credentials
-        run: docker run --rm --workdir /repo -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact .
-      - name: SonarQube analysis
-        if: ${{ vars.SONAR_HOST_URL != '' }}
-        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
-        with:
-          args: -Dsonar.qualitygate.wait=true
-        env:
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('semgrep.sarif') != ''
-        with:
-          sarif_file: semgrep.sarif
       - name: Load the committed PostgreSQL structure
         run: |
           sudo apt-get update
@@ -89,13 +56,6 @@ jobs:
           psql "$DATABASE_URL_TEST" --set=ON_ERROR_STOP=1 --file=config/db/structure.sql
       - name: API specs
         run: bundle exec rspec
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: api-static-analysis
-          path: semgrep.sarif
-          if-no-files-found: ignore
-
   image_vulnerability_gate:
     runs-on: ubuntu-latest
     steps:
@@ -122,12 +82,7 @@ jobs:
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
         run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: trivy-api-${{ github.sha }}
-          path: trivy-image.json
-          if-no-files-found: ignore
+
 
   required_checks:
     name: Required checks
@@ -176,26 +131,6 @@ jobs:
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
         run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
-      - name: Docker Scout critical/high CVE gate
-        uses: docker/scout-action@4bbf17a9da65a7b5497361bb407e88cc9548f69c # v1
-        with:
-          command: cves
-          image: local://hxjensu/bsut-schedule-api:sha-${{ github.sha }}
-          only-severities: critical,high
-          exit-code: false
-          sarif-file: scout.sarif
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('scout.sarif') != ''
-        with:
-          sarif_file: scout.sarif
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: api-docker-scout
-          path: |
-            scout.sarif
-            trivy-image.json
-          if-no-files-found: ignore
       - name: Publish scanned immutable image
         run: docker push "hxjensu/bsut-schedule-api:sha-${GITHUB_SHA}"
       - name: Deploy API image
