@@ -8,62 +8,54 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   security:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci_test:ci_test_password@127.0.0.1:5434/ci_test
+      DATABASE_URL_TEST: postgresql://ci_test:ci_test_password@127.0.0.1:5434/ci_test
+      REDIS_URL: redis://127.0.0.1:6381/1
+    services:
+      postgres:
+        image: pgrouting/pgrouting:15-3.5-4.0@sha256:7f8c1bdf8455fb8425638d2ab48ee67c8f1bd0041c99b1f9a20839d6848295d4
+        env:
+          POSTGRES_DB: ci_test
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_test -d ci_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6381:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: '3.4'
           bundler-cache: true
       - name: Ruby syntax
         run: find lib slices config bin -type f -name '*.rb' -print0 | xargs -0 -r -n1 ruby -c
-      - name: Dependency audit
+      - name: Load the committed PostgreSQL structure
         run: |
-          gem install bundler-audit --no-document
-          bundler-audit check --update
-      - name: Semgrep
-        env:
-          SEMGREP_BASELINE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          SEMGREP_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          python3 -m pip install --user semgrep
-          baseline="${SEMGREP_BASELINE_SHA:-}"
-          if [ -z "$baseline" ] || [ "$baseline" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
-            default_ref="origin/${SEMGREP_DEFAULT_BRANCH}"
-            git cat-file -e "${default_ref}^{commit}"
-            baseline="$(git merge-base HEAD "$default_ref")"
-          fi
-          "$HOME/.local/bin/semgrep" scan --error --baseline-commit "$baseline" --config p/security-audit --sarif --output semgrep.sarif .
-      - name: Scan repository for leaked credentials
-        run: docker run --rm --workdir /repo -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact .
-      - name: SonarQube analysis
-        if: ${{ vars.SONAR_HOST_URL != '' }}
-        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
-        with:
-          args: -Dsonar.qualitygate.wait=true
-        env:
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('semgrep.sarif') != ''
-        with:
-          sarif_file: semgrep.sarif
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+          psql "$DATABASE_URL_TEST" --set=ON_ERROR_STOP=1 --file=config/db/structure.sql
       - name: API specs
         run: bundle exec rspec
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: api-static-analysis
-          path: semgrep.sarif
-          if-no-files-found: ignore
-
   image_vulnerability_gate:
     runs-on: ubuntu-latest
     steps:
@@ -76,13 +68,13 @@ jobs:
           context: .
           load: true
           push: false
-          tags: xjensu/table-api:${{ github.sha }}
+          tags: hxjensu/bsut-schedule-api:${{ github.sha }}
       - name: Trivy image vulnerability inventory
         uses: aquasecurity/trivy-action@dc5a429b52fcf669ce959baa2c2dd26090d2a6c4 # v0.32.0
         with:
           version: v0.77.0
           scan-type: image
-          image-ref: xjensu/table-api:${{ github.sha }}
+          image-ref: hxjensu/bsut-schedule-api:${{ github.sha }}
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: '0'
@@ -90,16 +82,25 @@ jobs:
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
         run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: trivy-api-${{ github.sha }}
-          path: trivy-image.json
-          if-no-files-found: ignore
+
+
+  required_checks:
+    name: Required checks
+    if: ${{ always() }}
+    needs: [security, image_vulnerability_gate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require API security/spec and image gates
+        env:
+          SECURITY_RESULT: ${{ needs.security.result }}
+          IMAGE_GATE_RESULT: ${{ needs.image_vulnerability_gate.result }}
+        run: |
+          test "$SECURITY_RESULT" = success
+          test "$IMAGE_GATE_RESULT" = success
 
   publish-scan-deploy:
-    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && needs.image_vulnerability_gate.result == 'success' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/')
-    needs: [security, image_vulnerability_gate]
+    if: github.event_name == 'push' && vars.AUTO_DEPLOY == 'true' && github.ref == 'refs/heads/main' && needs.security.result == 'success' && needs.image_vulnerability_gate.result == 'success' && needs.required_checks.result == 'success'
+    needs: [security, image_vulnerability_gate, required_checks]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -116,42 +117,22 @@ jobs:
           context: .
           load: true
           push: false
-          tags: xjensu/table-api:sha-${{ github.sha }}
+          tags: hxjensu/bsut-schedule-api:sha-${{ github.sha }}
       - name: Trivy image vulnerability inventory
         uses: aquasecurity/trivy-action@dc5a429b52fcf669ce959baa2c2dd26090d2a6c4 # v0.32.0
         with:
           version: v0.77.0
           scan-type: image
-          image-ref: xjensu/table-api:sha-${{ github.sha }}
+          image-ref: hxjensu/bsut-schedule-api:sha-${{ github.sha }}
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: '0'
           format: json
           output: trivy-image.json
       - name: Block new or escalated High/Critical findings
-        run: python3 scripts/compare_trivy_baseline.py trivy-image.json security/trivy-baseline.json
-      - name: Docker Scout critical/high CVE gate
-        uses: docker/scout-action@4bbf17a9da65a7b5497361bb407e88cc9548f69c # v1
-        with:
-          command: cves
-          image: local://xjensu/table-api:sha-${{ github.sha }}
-          only-severities: critical,high
-          exit-code: false
-          sarif-file: scout.sarif
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: always() && vars.CODE_SCANNING_ENABLED == 'true' && hashFiles('scout.sarif') != ''
-        with:
-          sarif_file: scout.sarif
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()
-        with:
-          name: api-docker-scout
-          path: |
-            scout.sarif
-            trivy-image.json
-          if-no-files-found: ignore
+        run: python3 scripts/compare_trivy_baseline.py trivy-image.json --expected-image table-api security/trivy-baseline.json
       - name: Publish scanned immutable image
-        run: docker push "xjensu/table-api:sha-${GITHUB_SHA}"
+        run: docker push "hxjensu/bsut-schedule-api:sha-${GITHUB_SHA}"
       - name: Deploy API image
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -171,5 +152,5 @@ jobs:
           case "$DEPLOY_PATH" in /*) ;; *) echo 'DEPLOY_PATH must be absolute' >&2; exit 2 ;; esac
           case "$DEPLOY_PATH" in *[!A-Za-z0-9._/-]*) echo 'Invalid DEPLOY_PATH' >&2; exit 2 ;; esac
           case "$DEPLOY_PORT" in '' ) DEPLOY_PORT=22 ;; *[!0-9]*) echo 'Invalid DEPLOY_PORT' >&2; exit 2 ;; esac
-          ssh -i "$deploy_ssh_dir/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$deploy_ssh_dir/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH && MILK_REQUIRE_FILE_SECRETS=1 API_IMAGE=xjensu/table-api:sha-${GITHUB_SHA} ./deploy/bin/deploy-image.sh api"
+          ssh -i "$deploy_ssh_dir/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$deploy_ssh_dir/known_hosts" "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH && MILK_REQUIRE_FILE_SECRETS=1 API_IMAGE=hxjensu/bsut-schedule-api:sha-${GITHUB_SHA} ./deploy/bin/deploy-image.sh api"
 

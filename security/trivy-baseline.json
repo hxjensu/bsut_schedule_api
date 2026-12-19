@@ -1610,6 +1610,17 @@
       "vulnerability_id": "CVE-2026-88807"
     },
     {
+      "vulnerability_id": "CVE-2026-91094",
+      "package": "dpkg",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.22.22",
+      "rationale": "Debian Security Tracker marks Trixie dpkg 1.22.22 vulnerable; the affected unpacking path is dpkg-source. The Trixie runtime base image contains dpkg but not dpkg-dev/dpkg-source, and the runtime Dockerfile does not install dpkg-dev. This is a time-limited applicability exception, not a claim that the package is fixed.",
+      "risk": "The vulnerable dpkg package remains in the image and is reported by Trivy. If dpkg-dev/dpkg-source is added to the runtime image, or the service begins unpacking attacker-controlled quilt source packages with dpkg-source, the affected path could become reachable.",
+      "remediation": "Reassess on every base-image update. Remove this exact exception and require a clean rescan when Debian Trixie ships dpkg 1.23.12 or another vendor-confirmed fix; immediately reassess if dpkg-dev is added.",
+      "expires_on": "2027-01-15"
+    },
+    {
       "ecosystem": "debian",
       "expires_on": "2027-01-15",
       "installed_version": "5.40.1-6+deb13u1",
@@ -1652,6 +1663,127 @@
       "risk": "A vulnerable package remains present. Exploitation depends on reachable code paths and attacker-controlled input; this is not treated as a false positive.",
       "severity": "HIGH",
       "vulnerability_id": "CVE-2026-9538"
+    },
+    {
+      "vulnerability_id": "CVE-2026-137717",
+      "package": "libgssapi-krb5-2",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.21.3-5+deb13u2",
+      "rationale": "The Debian Trixie tracker marks this exact krb5 library build vulnerable; the runtime image has no krb5kdc/KDC service, and this application does not expose Kerberos authentication. This is a time-limited applicability exception, not a claim the package is fixed.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-137717",
+      "package": "libk5crypto3",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.21.3-5+deb13u2",
+      "rationale": "The Debian Trixie tracker marks this exact krb5 library build vulnerable; the runtime image has no krb5kdc/KDC service, and this application does not expose Kerberos authentication. This is a time-limited applicability exception, not a claim the package is fixed.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-137717",
+      "package": "libkrb5-3",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.21.3-5+deb13u2",
+      "rationale": "The Debian Trixie tracker marks this exact krb5 library build vulnerable; the runtime image has no krb5kdc/KDC service, and this application does not expose Kerberos authentication. This is a time-limited applicability exception, not a claim the package is fixed.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-137717",
+      "package": "libkrb5support0",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "1.21.3-5+deb13u2",
+      "rationale": "The Debian Trixie tracker marks this exact krb5 library build vulnerable; the runtime image has no krb5kdc/KDC service, and this application does not expose Kerberos authentication. This is a time-limited applicability exception, not a claim the package is fixed.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-119586",
+      "package": "libsqlite3-0",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "3.46.1-7+deb13u2",
+      "rationale": "Debian records the SQLite .recover command injection for this Trixie library build; the runtime has no sqlite3 CLI, and the application uses PostgreSQL rather than SQLite.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-154739",
+      "package": "libsqlite3-0",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "3.46.1-7+deb13u2",
+      "rationale": "Debian records an SQLite FTS5 heap overflow for this Trixie library build; this application does not use SQLite or FTS5 and stores relational data in PostgreSQL.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-154740",
+      "package": "libsqlite3-0",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "3.46.1-7+deb13u2",
+      "rationale": "Debian records an SQLite FTS5 heap overflow for this Trixie library build; this application does not use SQLite or FTS5 and stores relational data in PostgreSQL.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-151153",
+      "package": "imagemagick-7-common",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "rationale": "Debian marks this installed ImageMagick version vulnerable to the listed decoder denial-of-service issue. The application delegates image decoding to libvips; the runtime build removes vips-magick.so, and the image pipeline accepts only JPEG, PNG, GIF, WebP, HEIC, and AVIF. ImageMagick remains installed as a transitive dependency, so this is a time-limited exposure exception rather than a fixed-package claim.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-151153",
+      "package": "libmagickcore-7.q16-10",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "rationale": "Debian marks this installed ImageMagick version vulnerable to the listed decoder denial-of-service issue. The application delegates image decoding to libvips; the runtime build removes vips-magick.so, and the image pipeline accepts only JPEG, PNG, GIF, WebP, HEIC, and AVIF. ImageMagick remains installed as a transitive dependency, so this is a time-limited exposure exception rather than a fixed-package claim.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-151767",
+      "package": "imagemagick-7-common",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "rationale": "Debian marks this installed ImageMagick version vulnerable to the listed decoder denial-of-service issue. The application delegates image decoding to libvips; the runtime build removes vips-magick.so, and the image pipeline accepts only JPEG, PNG, GIF, WebP, HEIC, and AVIF. ImageMagick remains installed as a transitive dependency, so this is a time-limited exposure exception rather than a fixed-package claim.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
+    },
+    {
+      "vulnerability_id": "CVE-2026-151767",
+      "package": "libmagickcore-7.q16-10",
+      "ecosystem": "debian",
+      "severity": "HIGH",
+      "installed_version": "8:7.1.1.43+dfsg1-1+deb13u15",
+      "rationale": "Debian marks this installed ImageMagick version vulnerable to the listed decoder denial-of-service issue. The application delegates image decoding to libvips; the runtime build removes vips-magick.so, and the image pipeline accepts only JPEG, PNG, GIF, WebP, HEIC, and AVIF. ImageMagick remains installed as a transitive dependency, so this is a time-limited exposure exception rather than a fixed-package claim.",
+      "risk": "The vulnerable Debian library/package remains present in the image. The stated applicability limits may change if the application adds a KDC, SQLite/FTS5, or ImageMagick-backed decoding path.",
+      "remediation": "Review Debian Security Tracker and actual runtime package use by 2027-01-15; upgrade to a vendor-fixed Trixie package or remove the dependency, then delete this exact baseline entry after a passing control scan.",
+      "expires_on": "2027-01-15"
     }
   ],
   "expires_on": "2027-01-15",
